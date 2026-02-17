@@ -43,7 +43,7 @@ public final class ApplicationController {
         loadSaved();
         if (sessionControllers.isEmpty()) addSessionTab();
 
-        HotKey hotKey = HotKey.hotKey("HTTP Hacker: Send to Organizer", "Ctrl+Shift+O");
+        HotKey hotKey = HotKey.hotKey("HTTP Hacker: Send to Organizer", "Ctrl+Shift+Alt+O");
         HTTPRaiderExtension.API.userInterface().registerHotKeyHandler(hotKey, event -> {
             StreamController sc = getActiveStreamController();
             if (sc != null) sc.sendToOrganizer();
