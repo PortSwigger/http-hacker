@@ -10,6 +10,7 @@ import extension.HTTPRaiderExtension;
 import extension.ToolsManager;
 import httpraider.controller.engines.TagEngine;
 import httpraider.model.ConnectionSettingsModel;
+import httpraider.model.HistoryEntry;
 import httpraider.model.StreamModel;
 import httpraider.model.network.ProxyModel;
 import httpraider.view.components.ActionButton;
@@ -43,6 +44,7 @@ public final class StreamController extends AbstractController<StreamModel, Stre
     private final Object responseLock = new Object();
     private final ToolsManager toolsManager;
     private boolean tagsEnabled = false;
+    private int historyViewIndex = -1;
     private NetworkController networkController;
     private Map<ProxyModel, HttpMultiEditorPanel> proxyEditors;
 
@@ -56,6 +58,8 @@ public final class StreamController extends AbstractController<StreamModel, Stre
         this.networkController = networkController;
         setTestActionListener();
         resetView();
+        view.setHistoryNavigationListener(this::navigateHistory);
+        view.updateHistoryControls(model.getHistory().size(), historyViewIndex);
 
         JPopupMenu popup = new JPopupMenu();
         popup.add(new JMenuItem("Send to Organizer")).addActionListener(e -> sendToOrganizer());
@@ -226,7 +230,9 @@ public final class StreamController extends AbstractController<StreamModel, Stre
                 }
                 else out.write(request);
                 out.flush();
-                runOnEDT(() -> view.addRequestQueueBytes(tagsEnabled ? TagEngine.resolve(request) : request));
+                if (historyViewIndex == -1) {
+                    runOnEDT(() -> view.addRequestQueueBytes(tagsEnabled ? TagEngine.resolve(request) : request));
+                }
             } catch (Exception ex) {
                 runOnEDT(() -> view.setRequestQueue("<!--ERROR SENDING REQUEST DATA-->" + Arrays.toString(ex.getStackTrace())));
                 disconnect();
@@ -261,6 +267,8 @@ public final class StreamController extends AbstractController<StreamModel, Stre
     }
 
     private void connect() {
+        snapshotHistory();
+        historyViewIndex = -1;
         setState(ConnectionBar.State.CONNECTING);
         response = new ByteArrayOutputStream();
         connectedLatch = new java.util.concurrent.CountDownLatch(1);
@@ -325,6 +333,7 @@ public final class StreamController extends AbstractController<StreamModel, Stre
     private void startReading() {
         SwingUtilities.invokeLater(() -> {
             Timer updateTimer = new Timer(16, e -> {
+                if (historyViewIndex != -1) return;
                 int pos = view.getResponseQueueBytes().length;
                 view.setResponseQueue(response.toByteArray());
                 view.setResponseQueueCaretPosition(pos);
@@ -350,7 +359,7 @@ public final class StreamController extends AbstractController<StreamModel, Stre
                 } catch (IOException ignored) {
                 } finally {
                     synchronized (responseLock) {
-                        if (response.size() > 0) {
+                        if (response.size() > 0 && historyViewIndex == -1) {
                             int pos = view.getResponseQueueBytes().length;
                             runOnEDT(() -> {
                                 view.setResponseQueue(response.toByteArray());
@@ -395,6 +404,58 @@ public final class StreamController extends AbstractController<StreamModel, Stre
             throw new RuntimeException(ex);
         }
         return ref.get();
+    }
+
+    private void snapshotHistory() {
+        byte[] req = view.getRequestQueue();
+        byte[] res = view.getResponseQueue();
+        if ((req != null && req.length > 0) || (res != null && res.length > 0)) {
+            model.addHistoryEntry(
+                    req != null ? req : new byte[0],
+                    res != null ? res : new byte[0]
+            );
+            view.updateHistoryControls(model.getHistory().size(), historyViewIndex);
+        }
+    }
+
+    private void navigateHistory(int direction) {
+        java.util.ArrayList<HistoryEntry> history = model.getHistory();
+        if (history.isEmpty()) return;
+
+        if (direction == -1) {
+            if (historyViewIndex == -1) {
+                historyViewIndex = history.size() - 1;
+            } else if (historyViewIndex > 0) {
+                historyViewIndex--;
+            } else {
+                return;
+            }
+        } else {
+            if (historyViewIndex == -1) return;
+            if (historyViewIndex >= history.size() - 1) {
+                showLiveView();
+                return;
+            }
+            historyViewIndex++;
+        }
+
+        HistoryEntry entry = history.get(historyViewIndex);
+        view.setRequestQueue(entry.getRequestQueue());
+        view.setResponseQueue(entry.getResponseQueue());
+        view.updateHistoryControls(history.size(), historyViewIndex);
+    }
+
+    private void showLiveView() {
+        historyViewIndex = -1;
+        view.setRequestQueue(model.getRequestQueue());
+        synchronized (responseLock) {
+            if (response != null && response.size() > 0) {
+                view.setResponseQueue(response.toByteArray());
+            } else {
+                view.setResponseQueue(model.getResponseQueue());
+            }
+        }
+        view.updateHistoryControls(model.getHistory().size(), historyViewIndex);
     }
 
     public void sendToOrganizer() {

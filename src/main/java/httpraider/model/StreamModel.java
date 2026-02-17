@@ -1,7 +1,10 @@
 package httpraider.model;
 
+import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.UUID;
 
 public class StreamModel implements Serializable {
@@ -15,6 +18,10 @@ public class StreamModel implements Serializable {
     private byte[] requestQueue;
     private byte[] responseQueue;
     private ConnectionSettingsModel connectionSettingsModel;
+    private ArrayList<HistoryEntry> history;
+    private int historyCounter;
+
+    private static final int HISTORY_LIMIT = 50;
 
     public StreamModel(){
         id = UUID.randomUUID().toString();
@@ -23,6 +30,8 @@ public class StreamModel implements Serializable {
         requestQueue = new byte[0];
         responseQueue = new byte[0];
         name = "";
+        history = new ArrayList<>();
+        historyCounter = 0;
     }
 
     public StreamModel(String name) {
@@ -32,6 +41,8 @@ public class StreamModel implements Serializable {
         requestQueue = new byte[0];
         responseQueue = new byte[0];
         this.name = name;
+        history = new ArrayList<>();
+        historyCounter = 0;
     }
 
     public StreamModel(String name, byte[] clientRequest, byte[] requestQueue, byte[] responseQueue, ConnectionSettingsModel connectionSettingsModel) {
@@ -41,6 +52,8 @@ public class StreamModel implements Serializable {
         this.responseQueue = responseQueue;
         this.connectionSettingsModel = connectionSettingsModel;
         this.name = name;
+        history = new ArrayList<>();
+        historyCounter = 0;
     }
 
     public String getId() { return id; }
@@ -83,5 +96,30 @@ public class StreamModel implements Serializable {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public ArrayList<HistoryEntry> getHistory() {
+        return history;
+    }
+
+    public void addHistoryEntry(byte[] req, byte[] res) {
+        historyCounter++;
+        history.add(new HistoryEntry(historyCounter, req, res));
+        enforceHistoryLimit();
+    }
+
+    private void enforceHistoryLimit() {
+        while (history.size() > HISTORY_LIMIT) {
+            history.remove(0);
+        }
+    }
+
+    @Serial
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        if (history == null) {
+            history = new ArrayList<>();
+            historyCounter = 0;
+        }
     }
 }
