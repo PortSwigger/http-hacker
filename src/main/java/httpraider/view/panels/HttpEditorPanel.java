@@ -162,6 +162,15 @@ public class HttpEditorPanel<T extends Editor> extends JPanel {
         editor.uiComponent().addFocusListener(listener);
     }
 
+    public void setLabelPopupMenu(JPopupMenu menu) {
+        name.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) { if (e.isPopupTrigger()) menu.show(e.getComponent(), e.getX(), e.getY()); }
+            @Override
+            public void mouseReleased(java.awt.event.MouseEvent e) { if (e.isPopupTrigger()) menu.show(e.getComponent(), e.getX(), e.getY()); }
+        });
+    }
+
     public Editor getEditorPanel(){
         return editor;
     }

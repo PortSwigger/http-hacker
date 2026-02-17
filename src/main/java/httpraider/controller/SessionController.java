@@ -87,6 +87,12 @@ public final class SessionController extends AbstractController<SessionModel, Se
         streamControllers.remove(streamIndex);
     }
 
+    public StreamController getActiveStreamController() {
+        int idx = view.getStreams().getSelectedIndex();
+        if (idx >= 0 && idx < streamControllers.size()) return streamControllers.get(idx);
+        return null;
+    }
+
     private void saveAll() {
         networkController.save();
     }

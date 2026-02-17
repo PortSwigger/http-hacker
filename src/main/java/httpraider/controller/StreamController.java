@@ -1,6 +1,10 @@
 package httpraider.controller;
 
+import burp.api.montoya.core.ByteArray;
 import burp.api.montoya.http.HttpService;
+import burp.api.montoya.http.message.requests.HttpRequest;
+import burp.api.montoya.http.message.responses.HttpResponse;
+import burp.api.montoya.http.message.HttpRequestResponse;
 import burp.api.montoya.ui.editor.HttpRequestEditor;
 import extension.HTTPRaiderExtension;
 import extension.ToolsManager;
@@ -52,6 +56,14 @@ public final class StreamController extends AbstractController<StreamModel, Stre
         this.networkController = networkController;
         setTestActionListener();
         resetView();
+
+        JPopupMenu popup = new JPopupMenu();
+        popup.add(new JMenuItem("Send to Organizer")).addActionListener(e -> sendToOrganizer());
+        view.getRequestQueueEditor().setLabelPopupMenu(popup);
+
+        JPopupMenu popup2 = new JPopupMenu();
+        popup2.add(new JMenuItem("Send to Organizer")).addActionListener(e -> sendToOrganizer());
+        view.getResponseQueueEditor().setLabelPopupMenu(popup2);
     }
 
     private void setTestActionListener(){
@@ -383,6 +395,20 @@ public final class StreamController extends AbstractController<StreamModel, Stre
             throw new RuntimeException(ex);
         }
         return ref.get();
+    }
+
+    public void sendToOrganizer() {
+        byte[] reqBytes = view.getRequestQueue();
+        byte[] resBytes = view.getResponseQueue();
+        String host = view.getConnectionBar().getHost();
+        int port = view.getConnectionBar().getPort();
+        boolean tls = view.getConnectionBar().isTLS();
+
+        HttpService service = HttpService.httpService(host, port, tls);
+        HttpRequest request = HttpRequest.httpRequest(service, ByteArray.byteArray(reqBytes));
+        HttpResponse response = HttpResponse.httpResponse(ByteArray.byteArray(resBytes));
+        HttpRequestResponse pair = HttpRequestResponse.httpRequestResponse(request, response);
+        HTTPRaiderExtension.API.organizer().sendToOrganizer(pair);
     }
 
     public byte[] getRequest(){

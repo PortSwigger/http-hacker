@@ -5,6 +5,7 @@ import extension.HTTPRaiderExtension;
 import httpraider.model.PersistenceManager;
 import httpraider.model.SessionModel;
 import httpraider.view.panels.ApplicationPanel;
+import burp.api.montoya.ui.hotkey.HotKey;
 import httpraider.view.panels.SessionPanel;
 
 import java.awt.event.MouseAdapter;
@@ -42,6 +43,11 @@ public final class ApplicationController {
         loadSaved();
         if (sessionControllers.isEmpty()) addSessionTab();
 
+        HotKey hotKey = HotKey.hotKey("HTTP Hacker: Send to Organizer", "Ctrl+Shift+O");
+        HTTPRaiderExtension.API.userInterface().registerHotKeyHandler(hotKey, event -> {
+            StreamController sc = getActiveStreamController();
+            if (sc != null) sc.sendToOrganizer();
+        });
     }
 
     public void setSessionName(String name, int index){
@@ -103,6 +109,12 @@ public final class ApplicationController {
             return;
         }
         for (SessionModel s : saved) addSessionTab(s);
+    }
+
+    private StreamController getActiveStreamController() {
+        int sessionIdx = rootView.getSessionsTabbedPane().getSelectedIndex();
+        if (sessionIdx < 0 || sessionIdx >= sessionControllers.size()) return null;
+        return sessionControllers.get(sessionIdx).getActiveStreamController();
     }
 
     private void saveAll() {

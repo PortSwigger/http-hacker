@@ -195,6 +195,14 @@ public class StreamPanel extends JPanel {
         }
     }
 
+    public HttpEditorPanel<HttpRequestEditor> getRequestQueueEditor() {
+        return requestQueue;
+    }
+
+    public HttpEditorPanel<WebSocketMessageEditor> getResponseQueueEditor() {
+        return responseQueue;
+    }
+
     public InspectorBar getInspectorBar() {
         return inspectorBar;
     }
