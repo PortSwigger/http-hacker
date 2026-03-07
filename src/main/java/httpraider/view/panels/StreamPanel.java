@@ -14,12 +14,17 @@ import java.awt.*;
 import java.awt.event.ActionListener;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.util.function.IntConsumer;
 
 import static javax.swing.SwingUtilities.invokeLater;
 
 public class StreamPanel extends JPanel {
 
     private final ConnectionBar connectionBar;
+    private final JPanel historyBar;
+    private final JButton historyBack;
+    private final JButton historyForward;
+    private final JLabel historyLabel;
     private final InspectorBar inspectorBar;
     private final EditorToolsPanel editorToolsGadget;
     private final HttpEditorPanel<HttpRequestEditor> clientRequest;
@@ -31,7 +36,26 @@ public class StreamPanel extends JPanel {
         super(new BorderLayout());
         connectionBar = new ConnectionBar();
         connectionBar.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 1, 0, Color.LIGHT_GRAY), new EmptyBorder(2, 0, 2, 0)));
-        add(connectionBar, BorderLayout.NORTH);
+
+        historyBack = new JButton("\u25C0");
+        historyForward = new JButton("\u25B6");
+        historyBack.setMargin(new Insets(0, 4, 0, 4));
+        historyForward.setMargin(new Insets(0, 4, 0, 4));
+        historyLabel = new JLabel("Live");
+        historyLabel.setFont(historyLabel.getFont().deriveFont(Font.PLAIN, 12));
+        historyBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 1));
+        historyBar.setOpaque(false);
+        historyBar.add(historyBack);
+        historyBar.add(historyForward);
+        historyBar.add(historyLabel);
+        historyBar.setVisible(false);
+
+        JPanel northContainer = new JPanel(new BorderLayout());
+        northContainer.setOpaque(false);
+        northContainer.add(connectionBar, BorderLayout.NORTH);
+        northContainer.add(historyBar, BorderLayout.SOUTH);
+        add(northContainer, BorderLayout.NORTH);
+
         inspectorBar = new InspectorBar();
         editorToolsGadget = new EditorToolsPanel();
         add(inspectorBar, BorderLayout.EAST);
@@ -195,8 +219,45 @@ public class StreamPanel extends JPanel {
         }
     }
 
+    public HttpEditorPanel<HttpRequestEditor> getRequestQueueEditor() {
+        return requestQueue;
+    }
+
+    public HttpEditorPanel<WebSocketMessageEditor> getResponseQueueEditor() {
+        return responseQueue;
+    }
+
     public InspectorBar getInspectorBar() {
         return inspectorBar;
+    }
+
+    public void setHistoryNavigationListener(IntConsumer listener) {
+        historyBack.addActionListener(e -> listener.accept(-1));
+        historyForward.addActionListener(e -> listener.accept(1));
+    }
+
+    public void updateHistoryControls(int totalEntries, int currentIndex) {
+        invokeLater(() -> {
+            boolean wasVisible = historyBar.isVisible();
+            if (totalEntries == 0) {
+                historyBar.setVisible(false);
+            } else {
+                historyBar.setVisible(true);
+                if (currentIndex == -1) {
+                    historyLabel.setText(totalEntries + " previous | Live");
+                    historyBack.setEnabled(true);
+                    historyForward.setEnabled(false);
+                } else {
+                    historyLabel.setText((currentIndex + 1) + " / " + totalEntries + " | History");
+                    historyBack.setEnabled(currentIndex > 0);
+                    historyForward.setEnabled(true);
+                }
+            }
+            if (wasVisible != historyBar.isVisible()) {
+                revalidate();
+                repaint();
+            }
+        });
     }
 
     private void deleteMainComponent(){
